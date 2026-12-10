@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-10
+
+### Fixed
+
+- `POST /api/vehicles/:id/optimize` with an id that matches no vehicle now
+  answers 404 with `Vehicle <id> not found`. It used to answer 409 "No depot
+  or no assigned deliveries", which sent the caller looking for a missing
+  depot or stops on a vehicle that does not exist. `optimizeRouteForVehicle`
+  now throws `VehicleNotFoundError` for it, the same error assign and ingest
+  use (`src/routing/routes/routes.ts`). Nothing is written: no route and no
+  `optimized` event. A vehicle with no depot or no assigned stops still
+  answers 409.
+
 ## 2026-11-09
 
 ### Fixed

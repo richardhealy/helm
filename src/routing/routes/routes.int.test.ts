@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { prisma } from "@/lib/db";
-import { persistRoute, getActiveRoute } from "./routes";
+import { persistRoute, getActiveRoute, optimizeRouteForVehicle } from "./routes";
+import { VehicleNotFoundError } from "@/fleet/registry/vehicles";
 import type { OptimizedTrip } from "@/routing/optimize/optimize";
 
 let vehicleId: string;
@@ -54,5 +55,14 @@ describe("persistRoute", () => {
 
     const first = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryIds[1] } });
     expect(first.sequence).toBe(0);
+  });
+});
+
+describe("optimizeRouteForVehicle", () => {
+  it("throws VehicleNotFoundError for a vehicle id that matches no vehicle", async () => {
+    const missingId = "no-such-vehicle-routes-test";
+    const err = await optimizeRouteForVehicle(missingId).catch((e) => e);
+    expect(err).toBeInstanceOf(VehicleNotFoundError);
+    expect(err.message).toBe(`Vehicle ${missingId} not found`);
   });
 });
