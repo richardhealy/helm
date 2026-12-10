@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { optimizeTrip, type OptimizedTrip, type LngLat } from "@/routing/optimize/optimize";
 import { logEvent } from "@/dispatch/events";
+import { VehicleNotFoundError } from "@/fleet/registry/vehicles";
 
 const MAX_STOPS = 11; // Optimization v1: depot + 11 stops = 12 coordinates
 
@@ -58,6 +59,12 @@ export async function persistRoute(
   return { routeId: route.id };
 }
 
+/**
+ * Optimizes the vehicle's assigned stops into a route and replaces its current
+ * route. Throws VehicleNotFoundError when the id matches no vehicle. Returns
+ * null when the vehicle has no depot, has no assigned stops, or the optimizer
+ * gives no trip.
+ */
 export async function optimizeRouteForVehicle(
   vehicleId: string,
 ): Promise<{ routeId: string } | null> {
@@ -65,7 +72,8 @@ export async function optimizeRouteForVehicle(
     where: { id: vehicleId },
     include: { depot: true },
   });
-  if (!vehicle?.depot) return null;
+  if (!vehicle) throw new VehicleNotFoundError(vehicleId);
+  if (!vehicle.depot) return null;
 
   const deliveries = await prisma.delivery.findMany({
     where: { vehicleId, status: "assigned" },
