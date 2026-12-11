@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { buildOptimizationUrl, parseOptimization } from "./optimize";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import {
+  buildOptimizationUrl,
+  parseOptimization,
+  optimizeTrip,
+  OptimizerError,
+} from "./optimize";
 
 describe("buildOptimizationUrl", () => {
   it("puts the depot first and sets the v1 params", () => {
@@ -53,5 +58,89 @@ describe("parseOptimization", () => {
 
   it("returns null on a non-Ok code", () => {
     expect(parseOptimization({ code: "NoRoute" })).toBeNull();
+  });
+});
+
+describe("optimizeTrip failures", () => {
+  const coords = [
+    { lat: 51.5, lng: -0.12 },
+    { lat: 51.51, lng: -0.13 },
+  ];
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  function answer(status: number, body: unknown) {
+    vi.stubEnv("MAPBOX_TOKEN", "test-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+  }
+
+  it("throws OptimizerError with Mapbox's message on an HTTP error", async () => {
+    answer(401, { message: "Not Authorized - Invalid Token" });
+    const err = await optimizeTrip(coords).catch((e) => e);
+    expect(err).toBeInstanceOf(OptimizerError);
+    expect(err.message).toBe(
+      "Route optimizer failed: Mapbox answered HTTP 401 (Not Authorized - Invalid Token)",
+    );
+  });
+
+  it("throws OptimizerError with the code when Mapbox finds no trip", async () => {
+    answer(200, { code: "NoTrips", message: "No trips found" });
+    const err = await optimizeTrip(coords).catch((e) => e);
+    expect(err).toBeInstanceOf(OptimizerError);
+    expect(err.message).toBe(
+      "Route optimizer failed: Mapbox returned no trip (NoTrips: No trips found)",
+    );
+  });
+
+  it("throws OptimizerError when the error body is not JSON", async () => {
+    vi.stubEnv("MAPBOX_TOKEN", "test-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })),
+    );
+    const err = await optimizeTrip(coords).catch((e) => e);
+    expect(err).toBeInstanceOf(OptimizerError);
+    expect(err.message).toBe("Route optimizer failed: Mapbox answered HTTP 502");
+  });
+
+  it("throws OptimizerError when Mapbox cannot be reached", async () => {
+    vi.stubEnv("MAPBOX_TOKEN", "test-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    const err = await optimizeTrip(coords).catch((e) => e);
+    expect(err).toBeInstanceOf(OptimizerError);
+    expect(err.message).toBe("Route optimizer failed: could not reach Mapbox (fetch failed)");
+  });
+
+  it("still returns the trip on an Ok answer", async () => {
+    answer(200, {
+      code: "Ok",
+      waypoints: [{ waypoint_index: 0 }, { waypoint_index: 1 }],
+      trips: [
+        {
+          distance: 1000,
+          duration: 200,
+          geometry: { type: "LineString", coordinates: [[-0.12, 51.5]] },
+          legs: [{ distance: 1000, duration: 200 }],
+        },
+      ],
+    });
+    const trip = await optimizeTrip(coords);
+    expect(trip.orderedStopIndices).toEqual([0]);
   });
 });
