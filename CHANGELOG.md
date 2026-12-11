@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-11
+
+### Fixed
+
+- `POST /api/vehicles/:id/optimize` now answers 502 with the reason when the
+  Mapbox optimizer fails, for example `Route optimizer failed: Mapbox answered
+  HTTP 401 (Not Authorized - Invalid Token)`. It used to answer 409 "No depot
+  or no assigned deliveries", which pointed at the vehicle when the fault was
+  the Mapbox call. The vehicle's current route and events are left as they
+  were. A vehicle with no depot or no assigned stops still answers 409.
+
+### Changed
+
+- `optimizeTrip` (`src/routing/optimize/optimize.ts`) throws the new
+  `OptimizerError` when Mapbox cannot be reached, answers with an HTTP error
+  or returns no trip, instead of returning null. `dispatchFleet` catches it for
+  each van, so one failed van does not stop the rest being routed (the same
+  outcome as before).
+
 ## 2026-12-10
 
 ### Fixed

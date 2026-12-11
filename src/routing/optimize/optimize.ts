@@ -53,12 +53,56 @@ export function parseOptimization(json: unknown): OptimizedTrip | null {
   };
 }
 
-export async function optimizeTrip(
-  coords: LngLat[],
-): Promise<OptimizedTrip | null> {
+/**
+ * The optimizer could not produce a trip: Mapbox answered with an error, gave
+ * no trip, or could not be reached. The message says which, for the caller.
+ */
+export class OptimizerError extends Error {
+  constructor(detail: string) {
+    super(`Route optimizer failed: ${detail}`);
+    this.name = "OptimizerError";
+  }
+}
+
+function describeFailure(json: unknown): string | null {
+  const o = json as { code?: unknown; message?: unknown } | null;
+  const code = typeof o?.code === "string" ? o.code : null;
+  const message = typeof o?.message === "string" ? o.message : null;
+  if (code && message) return `${code}: ${message}`;
+  return code ?? message;
+}
+
+/**
+ * Asks Optimization v1 for a round trip from the first coordinate. Throws
+ * OptimizerError when Mapbox cannot be reached, answers with an HTTP error, or
+ * returns no usable trip.
+ */
+export async function optimizeTrip(coords: LngLat[]): Promise<OptimizedTrip> {
   const token = process.env.MAPBOX_TOKEN;
   if (!token) throw new Error("MAPBOX_TOKEN is not set");
-  const res = await fetch(buildOptimizationUrl(coords, token));
-  if (!res.ok) return null;
-  return parseOptimization(await res.json());
+
+  let res: Response;
+  try {
+    res = await fetch(buildOptimizationUrl(coords, token));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new OptimizerError(`could not reach Mapbox (${reason})`);
+  }
+
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = describeFailure(json);
+    throw new OptimizerError(
+      detail ? `Mapbox answered HTTP ${res.status} (${detail})` : `Mapbox answered HTTP ${res.status}`,
+    );
+  }
+
+  const trip = parseOptimization(json);
+  if (!trip) {
+    const detail = describeFailure(json);
+    throw new OptimizerError(
+      detail ? `Mapbox returned no trip (${detail})` : "Mapbox returned no trip",
+    );
+  }
+  return trip;
 }

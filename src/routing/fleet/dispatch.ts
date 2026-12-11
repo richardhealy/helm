@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { assignDelivery } from "@/deliveries/orders/deliveries";
 import { optimizeRouteForVehicle } from "@/routing/routes/routes";
+import { OptimizerError } from "@/routing/optimize/optimize";
 import { assignNearest, type VehicleDepot, type UnassignedStop } from "./assign";
 
 export async function dispatchFleet(): Promise<{
@@ -39,7 +40,13 @@ export async function dispatchFleet(): Promise<{
 
   const affected = [...new Set(assignments.map((a) => a.vehicleId))];
   for (const vehicleId of affected) {
-    await optimizeRouteForVehicle(vehicleId);
+    try {
+      await optimizeRouteForVehicle(vehicleId);
+    } catch (err) {
+      // One van's failed optimizer call should not stop the others being
+      // routed. Its stops stay assigned, and Optimize on that van retries.
+      if (!(err instanceof OptimizerError)) throw err;
+    }
   }
 
   return { assigned: assignments.length, vehicles: affected.length };
