@@ -5,13 +5,22 @@ import type { DispatchBoard } from "@/dispatch/board";
 import { fleetStatusLine, formatEta, formatEventTime } from "@/dispatch/format";
 import { isFinal } from "@/deliveries/orders/lifecycle";
 import { WaybillTicket } from "./WaybillTicket";
+import { OPTIMIZING, requestOptimize, type OptimizeNotice } from "./optimize-answer";
 
 const LABEL = "text-[10px] uppercase tracking-widest text-[#64748b]";
+
+const NOTICE_COLOUR: Record<OptimizeNotice["tone"], string> = {
+  pending: "text-[#94a3b8]",
+  ok: "text-[#22c55e]",
+  error: "text-[#f87171]",
+};
 
 export function DispatchPanel() {
   const [board, setBoard] = useState<DispatchBoard | null>(null);
   const [address, setAddress] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
+  // The latest Optimize outcome per van, shown under its row until the next press.
+  const [notices, setNotices] = useState<Record<string, OptimizeNotice>>({});
 
   // The assign target: the explicitly picked vehicle, else the first one.
   // Derived (not synced via an effect) so there's no cascading setState.
@@ -51,7 +60,9 @@ export function DispatchPanel() {
 
   const optimize = useCallback(
     async (vehicleId: string) => {
-      await fetch(`/api/vehicles/${vehicleId}/optimize`, { method: "POST" });
+      setNotices((n) => ({ ...n, [vehicleId]: OPTIMIZING }));
+      const notice = await requestOptimize(vehicleId);
+      setNotices((n) => ({ ...n, [vehicleId]: notice }));
       refresh();
     },
     [refresh],
@@ -164,11 +175,15 @@ export function DispatchPanel() {
               <span className={LABEL}>{v.stops.length} stops</span>
               <button
                 onClick={() => optimize(v.id)}
-                className="rounded border border-[#1e293b] px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#94a3b8] hover:border-[#38bdf8] hover:text-[#38bdf8] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#38bdf8]"
+                disabled={notices[v.id]?.tone === "pending"}
+                className="rounded border border-[#1e293b] px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#94a3b8] hover:border-[#38bdf8] hover:text-[#38bdf8] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#38bdf8] disabled:opacity-50"
               >
                 Optimize
               </button>
             </div>
+            <p role="status" className={`pl-4 text-xs ${notices[v.id] ? NOTICE_COLOUR[notices[v.id].tone] : "hidden"}`}>
+              {notices[v.id]?.text}
+            </p>
             <div className="flex flex-col gap-1 pl-4">
               {v.stops.length === 0 ? (
                 <p className="text-xs text-[#475569]">No stops assigned.</p>

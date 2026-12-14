@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-14
+
+### Fixed
+
+- The dispatch console's Optimize button now shows what happened under the
+  van. It used to ignore the answer, so a failed optimize looked like nothing
+  happened. While the request runs the line reads "Optimizing…" and the
+  button is disabled; on success it reads "Route optimized"; on failure it
+  shows the API's reason, for example "No depot or no assigned deliveries" or
+  "Route optimizer failed: Mapbox answered HTTP 401 (Not Authorized - Invalid
+  Token)". An error page that is not JSON, or a server that cannot be reached,
+  gets a plain fallback line.
+
+### Added
+
+- `src/console/dispatch/optimize-answer.ts`: `requestOptimize` and
+  `readOptimizeAnswer`, which turn the optimize route's answer into the line
+  the console shows, with unit tests and an integration test that runs the
+  real route handler.
+
 ## 2026-12-11
 
 ### Fixed

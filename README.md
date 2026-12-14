@@ -16,7 +16,8 @@ simulation engine that stands in for real telematics behind a swap-in
 - **Simulation engine** — a persistent worker glides vehicles along their
   routes and flips stops to delivered on arrival.
 - **Dispatch console** — add/assign/reassign/optimize, a status-lamp roster,
-  and a live audit-trail activity feed.
+  and a live audit-trail activity feed. When Optimize fails, the reason shows
+  under the van (no depot or no stops, or Mapbox's own error).
 
 See [`spec.md`](./spec.md) for the full design and [`docs/DEPLOY.md`](./docs/DEPLOY.md)
 to deploy.
