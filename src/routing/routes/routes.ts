@@ -61,9 +61,9 @@ export async function persistRoute(
 
 /**
  * Optimizes the vehicle's assigned stops into a route and replaces its current
- * route. Throws VehicleNotFoundError when the id matches no vehicle. Returns
- * null when the vehicle has no depot, has no assigned stops, or the optimizer
- * gives no trip.
+ * route. Throws VehicleNotFoundError when the id matches no vehicle, and
+ * OptimizerError when Mapbox gives no trip (the current route is then left as
+ * it was). Returns null when the vehicle has no depot or no assigned stops.
  */
 export async function optimizeRouteForVehicle(
   vehicleId: string,
@@ -88,7 +88,6 @@ export async function optimizeRouteForVehicle(
   ];
 
   const trip = await optimizeTrip(coords);
-  if (!trip) return null;
 
   const ordered = trip.orderedStopIndices.map((i) => deliveries[i].id);
   return persistRoute(vehicleId, ordered, trip, new Date());

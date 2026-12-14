@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { optimizeRouteForVehicle } from "@/routing/routes/routes";
 import { VehicleNotFoundError } from "@/fleet/registry/vehicles";
+import { OptimizerError } from "@/routing/optimize/optimize";
 
 export async function POST(
   _request: Request,
@@ -13,6 +14,9 @@ export async function POST(
   } catch (err) {
     if (err instanceof VehicleNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
+    }
+    if (err instanceof OptimizerError) {
+      return NextResponse.json({ error: err.message }, { status: 502 });
     }
     throw err;
   }

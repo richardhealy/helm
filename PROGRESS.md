@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 79 tests in 37 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 88 tests in 38 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -37,13 +37,25 @@ Integration tests need Postgres (see the README) and run one file at a time.
   moving van no longer corrupts its status (fixed 2026-10-06), but the van
   still drives its old line past that stop until the route is re-optimized,
   which runs into the first issue.
-- **A failed optimizer call also answers 409 "No depot or no assigned
-  deliveries"** (`POST /api/vehicles/:id/optimize`). When Mapbox answers with
-  an error or no trip, the vehicle does have a depot and stops, so the message
-  points the wrong way. The console's Optimize button ignores the status, so
-  a dispatcher sees nothing happen either way.
+- **The console's Optimize button ignores the answer.** Since 2026-12-11 the
+  API says why optimizing failed (409 for no depot or no stops, 502 with
+  Mapbox's reason when the optimizer fails), but the console shows none of
+  it, so a dispatcher sees nothing happen.
+- **Fleet dispatch does not say when a van could not be routed.** If Mapbox
+  fails for one van, `dispatchFleet` carries on with the others and that
+  van's stops stay assigned without a route (as before); the response does
+  not name it. Optimize on that van retries.
 
 ## Recently done
+
+- 2026-12-11: a failed Mapbox optimizer call on `POST /api/vehicles/:id/optimize`
+  answers 502 with the reason (`Route optimizer failed: Mapbox answered HTTP
+  401 (Not Authorized - Invalid Token)`, `... Mapbox returned no trip
+  (NoTrips: ...)`, `... could not reach Mapbox (...)`) instead of 409 "No
+  depot or no assigned deliveries". `optimizeTrip` throws `OptimizerError`
+  instead of returning null; the van's current route is left as it was.
+  `dispatchFleet` catches it per van so the other vans are still routed.
+  9 new tests.
 
 - 2026-12-10: optimizing a vehicle id that does not exist answers 404
   `Vehicle <id> not found` on `POST /api/vehicles/:id/optimize` instead of
@@ -73,8 +85,7 @@ Integration tests need Postgres (see the README) and run one file at a time.
 1. Decide how re-optimizing a moving van should work, then fix the first known
    issue with a test.
 2. Gate the dashboard and the dispatch API routes behind sign-in.
-3. Tell a failed optimizer call apart from "no depot or no stops" on
-   optimize, and show the result in the console.
+3. Show the optimize result (409 or 502 and its message) in the console.
 4. Stretch goals in `spec.md`. Fleet-wide VRP on Optimization v2 was tried
    earlier and the Mapbox account returned forbidden, so
    `assignNearest` in `src/routing/fleet/assign.ts` is the swap point for now.
