@@ -29,8 +29,8 @@ beforeEach(() => {
     { id: "d-city", lat: 51.515, lng: -0.085 },
   ]);
   findVehicles.mockResolvedValue([
-    { id: "v-west", depot: { lat: 51.51, lng: -0.13 } },
-    { id: "v-city", depot: { lat: 51.517, lng: -0.082 } },
+    { id: "v-west", label: "Van West", depot: { lat: 51.51, lng: -0.13 } },
+    { id: "v-city", label: "Van City", depot: { lat: 51.517, lng: -0.082 } },
   ]);
   assignDelivery.mockResolvedValue(undefined);
 });
@@ -46,9 +46,40 @@ describe("dispatchFleet when the optimizer fails", () => {
 
     const result = await dispatchFleet();
 
-    expect(result).toEqual({ assigned: 2, vehicles: 2 });
+    expect(result).toEqual({
+      assigned: 2,
+      vehicles: 2,
+      unrouted: [
+        {
+          vehicleId: "v-west",
+          label: "Van West",
+          reason: "Route optimizer failed: Mapbox answered HTTP 422 (NoTrips)",
+        },
+      ],
+    });
     expect(optimizeRouteForVehicle).toHaveBeenCalledWith("v-west");
     expect(optimizeRouteForVehicle).toHaveBeenCalledWith("v-city");
+  });
+
+  it("names every van that could not be routed", async () => {
+    optimizeRouteForVehicle.mockRejectedValue(
+      new OptimizerError("could not reach Mapbox (fetch failed)"),
+    );
+
+    const result = await dispatchFleet();
+
+    expect(result.assigned).toBe(2);
+    expect(result.unrouted.map((u) => u.label).sort()).toEqual(["Van City", "Van West"]);
+    for (const u of result.unrouted) {
+      expect(u.reason).toBe("Route optimizer failed: could not reach Mapbox (fetch failed)");
+    }
+  });
+
+  it("reports no unrouted vans when every optimizer call succeeds", async () => {
+    optimizeRouteForVehicle.mockImplementation(async (vehicleId: string) => ({
+      routeId: `r-${vehicleId}`,
+    }));
+    expect(await dispatchFleet()).toEqual({ assigned: 2, vehicles: 2, unrouted: [] });
   });
 
   it("still throws errors that are not optimizer failures", async () => {

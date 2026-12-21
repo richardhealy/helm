@@ -6,6 +6,7 @@ import { fleetStatusLine, formatEta, formatEventTime } from "@/dispatch/format";
 import { isFinal } from "@/deliveries/orders/lifecycle";
 import { WaybillTicket } from "./WaybillTicket";
 import { OPTIMIZING, requestOptimize, type OptimizeNotice } from "./optimize-answer";
+import { DISPATCHING, requestFleetDispatch } from "./fleet-answer";
 
 const LABEL = "text-[10px] uppercase tracking-widest text-[#64748b]";
 
@@ -21,6 +22,8 @@ export function DispatchPanel() {
   const [picked, setPicked] = useState<string | null>(null);
   // The latest Optimize outcome per van, shown under its row until the next press.
   const [notices, setNotices] = useState<Record<string, OptimizeNotice>>({});
+  // The latest "Dispatch fleet" outcome, including any vans it could not route.
+  const [fleetNotice, setFleetNotice] = useState<OptimizeNotice | null>(null);
 
   // The assign target: the explicitly picked vehicle, else the first one.
   // Derived (not synced via an effect) so there's no cascading setState.
@@ -69,7 +72,8 @@ export function DispatchPanel() {
   );
 
   const dispatchFleet = useCallback(async () => {
-    await fetch("/api/dispatch/fleet", { method: "POST" });
+    setFleetNotice(DISPATCHING);
+    setFleetNotice(await requestFleetDispatch());
     refresh();
   }, [refresh]);
 
@@ -128,12 +132,16 @@ export function DispatchPanel() {
           {board && board.unassigned.length > 0 && (
             <button
               onClick={dispatchFleet}
-              className="rounded bg-[#38bdf8] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#0b1220] hover:bg-[#7dd3fc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
+              disabled={fleetNotice?.tone === "pending"}
+              className="rounded bg-[#38bdf8] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#0b1220] hover:bg-[#7dd3fc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8] disabled:opacity-50"
             >
               Dispatch fleet
             </button>
           )}
         </div>
+        <p role="status" className={`text-xs ${fleetNotice ? NOTICE_COLOUR[fleetNotice.tone] : "hidden"}`}>
+          {fleetNotice?.text}
+        </p>
         {board && board.unassigned.length === 0 ? (
           <p className="text-xs text-[#475569]">No unassigned deliveries. Add one above.</p>
         ) : (
