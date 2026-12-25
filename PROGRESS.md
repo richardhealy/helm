@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-21
+Last updated: 2026-12-25
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 110 tests in 42 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 137 tests in 44 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -39,6 +39,17 @@ Integration tests need Postgres (see the README) and run one file at a time.
   which runs into the first issue.
 
 ## Recently done
+
+- 2026-12-25: delivery intake takes the spec's optional time window and
+  service duration. The `Delivery` table always had `serviceDuration`,
+  `timeWindowStart` and `timeWindowEnd`, but `POST /api/deliveries` only read
+  the address, so every stop was stored with no window and 0 seconds of
+  service. The route now validates and stores all three
+  (`src/deliveries/orders/intake.ts`), answers 400 with the reason for a bad
+  value (a window that ends before it starts, a negative or fractional
+  duration, a date without a time zone) and returns them in the delivery it
+  creates. 27 new tests, including a route test that runs in CI without a
+  Mapbox token.
 
 - 2026-12-21: fleet dispatch names the vans it could not route. If Mapbox
   fails for a van, `dispatchFleet` still carries on with the others and that
@@ -92,9 +103,13 @@ Integration tests need Postgres (see the README) and run one file at a time.
 
 ## Next
 
-1. Decide how re-optimizing a moving van should work, then fix the first known
+1. Let the console's Add delivery box send a time window and service
+   duration (it sends only the address and ignores a 400), show the window
+   on each waybill ticket, and add each stop's service time to the ETAs of
+   the stops after it in `persistRoute`.
+2. Decide how re-optimizing a moving van should work, then fix the first known
    issue with a test.
-2. Gate the dashboard and the dispatch API routes behind sign-in.
-3. Stretch goals in `spec.md`. Fleet-wide VRP on Optimization v2 was tried
+3. Gate the dashboard and the dispatch API routes behind sign-in.
+4. Stretch goals in `spec.md`. Fleet-wide VRP on Optimization v2 was tried
    earlier and the Mapbox account returned forbidden, so
    `assignNearest` in `src/routing/fleet/assign.ts` is the swap point for now.

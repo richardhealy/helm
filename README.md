@@ -10,7 +10,8 @@ simulation engine that stands in for real telematics behind a swap-in
 
 - **Live map** — Mapbox GL board that fits to the active routes; vehicles move
   in real time over SSE (Postgres `LISTEN/NOTIFY`).
-- **Delivery intake** — address → coordinates via Mapbox Geocoding.
+- **Delivery intake**: address → coordinates via Mapbox Geocoding, with an
+  optional time window and service duration (see below).
 - **Optimized routing** — Mapbox Optimization v1: ordered stops, drawn route
   geometry, per-leg ETAs.
 - **Simulation engine** — a persistent worker glides vehicles along their
@@ -23,6 +24,29 @@ simulation engine that stands in for real telematics behind a swap-in
 
 See [`spec.md`](./spec.md) for the full design and [`docs/DEPLOY.md`](./docs/DEPLOY.md)
 to deploy.
+
+## Delivery intake API
+
+`POST /api/deliveries` takes an address and, optionally, how long the stop
+takes and when it can be made:
+
+```json
+{
+  "address": "Oxford Circus, London",
+  "bias": { "country": "gb" },
+  "serviceDuration": 300,
+  "timeWindowStart": "2026-12-28T09:00:00Z",
+  "timeWindowEnd": "2026-12-28T12:00:00Z"
+}
+```
+
+`serviceDuration` is whole seconds from 0 to 86400 (default 0). The window
+ends are ISO 8601 date-times with a time zone (`Z` or an offset); either can
+be given alone, and when both are given the end must be after the start. A
+bad value answers 400 with the reason, for example `{"error": "timeWindowEnd
+must be after timeWindowStart"}`, and nothing is stored. The answer (201)
+echoes the stored delivery, these fields included. The optimizer does not use
+the window yet, and the console's Add delivery box only sends the address.
 
 ## Getting started
 

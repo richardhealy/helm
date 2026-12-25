@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-25
+
+### Added
+
+- `POST /api/deliveries` accepts the optional time window and service
+  duration from the spec: `serviceDuration` (whole seconds, 0 to 86400,
+  default 0), `timeWindowStart` and `timeWindowEnd` (ISO 8601 date-times with
+  a time zone; either alone, or both with the end after the start). They are
+  stored on the delivery and returned in the 201 answer and in the delivery
+  summaries. Before this, the route read only the address, so the columns the
+  schema already had were always empty.
+- `src/deliveries/orders/intake.ts`: `parseIntake`, which validates the
+  request body and names the field at fault, with unit tests and a route test
+  against Postgres that stubs geocoding, so it runs in CI without a Mapbox
+  token.
+
+### Changed
+
+- The route used to drop any field other than `address` and `bias` without a
+  word, so a stop sent with `serviceDuration: -60` was stored with 0 and
+  answered 201. A bad value now answers 400 with its own reason (for example
+  `timeWindowEnd must be after timeWindowStart`) and nothing is stored. A
+  missing or blank address still answers `address is required`.
+
 ## 2026-12-21
 
 ### Fixed
