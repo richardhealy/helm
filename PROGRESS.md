@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-14
+Last updated: 2026-12-21
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 98 tests in 40 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 110 tests in 42 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -37,12 +37,18 @@ Integration tests need Postgres (see the README) and run one file at a time.
   moving van no longer corrupts its status (fixed 2026-10-06), but the van
   still drives its old line past that stop until the route is re-optimized,
   which runs into the first issue.
-- **Fleet dispatch does not say when a van could not be routed.** If Mapbox
-  fails for one van, `dispatchFleet` carries on with the others and that
-  van's stops stay assigned without a route (as before); the response does
-  not name it. Optimize on that van retries.
 
 ## Recently done
+
+- 2026-12-21: fleet dispatch names the vans it could not route. If Mapbox
+  fails for a van, `dispatchFleet` still carries on with the others and that
+  van's stops stay assigned without a route, but `POST /api/dispatch/fleet`
+  now lists the van in `unrouted` (`vehicleId`, `label` and the optimizer's
+  reason), and the console shows a line under "Dispatch fleet", for example
+  "Dispatched 3 stops across 3 vans. Not routed: Van 1 · City (Route
+  optimizer failed: Mapbox answered HTTP 401 (Not Authorized - Invalid
+  Token)). Press Optimize on it to retry." The console logic is in
+  `src/console/dispatch/fleet-answer.ts`. 12 new tests.
 
 - 2026-12-14: the console's Optimize button shows the answer under the van:
   "Optimizing…" while the request runs (the button is disabled), "Route
@@ -89,8 +95,6 @@ Integration tests need Postgres (see the README) and run one file at a time.
 1. Decide how re-optimizing a moving van should work, then fix the first known
    issue with a test.
 2. Gate the dashboard and the dispatch API routes behind sign-in.
-3. Name the vans fleet dispatch could not route, in the response and the
-   console.
-4. Stretch goals in `spec.md`. Fleet-wide VRP on Optimization v2 was tried
+3. Stretch goals in `spec.md`. Fleet-wide VRP on Optimization v2 was tried
    earlier and the Mapbox account returned forbidden, so
    `assignNearest` in `src/routing/fleet/assign.ts` is the swap point for now.

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-21
+
+### Fixed
+
+- "Dispatch fleet" now says which vans it could not route. When the Mapbox
+  optimizer failed for a van, its stops were assigned but left without a
+  route, and neither the API nor the console said so. `POST
+  /api/dispatch/fleet` now answers with an `unrouted` list (`vehicleId`,
+  `label`, `reason`), and the console shows a line under the button: how many
+  stops went to how many vans, and for each van that was not routed, its
+  label and the optimizer's reason, with a prompt to press Optimize on it.
+  A 409 (nothing to dispatch), a non-JSON error page or an unreachable server
+  get their own line. The button is disabled while the request runs.
+
+### Added
+
+- `src/console/dispatch/fleet-answer.ts`: `requestFleetDispatch` and
+  `readFleetAnswer`, with unit tests and an integration test that runs the
+  real route handler against Postgres with Mapbox answering 401.
+
 ## 2026-12-14
 
 ### Fixed

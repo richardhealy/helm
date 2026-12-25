@@ -17,7 +17,9 @@ simulation engine that stands in for real telematics behind a swap-in
   routes and flips stops to delivered on arrival.
 - **Dispatch console** — add/assign/reassign/optimize, a status-lamp roster,
   and a live audit-trail activity feed. When Optimize fails, the reason shows
-  under the van (no depot or no stops, or Mapbox's own error).
+  under the van (no depot or no stops, or Mapbox's own error). "Dispatch
+  fleet" spreads the unassigned stops across the vans by nearest depot,
+  routes each van, and names any van Mapbox could not route.
 
 See [`spec.md`](./spec.md) for the full design and [`docs/DEPLOY.md`](./docs/DEPLOY.md)
 to deploy.
