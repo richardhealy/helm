@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { optimizeTrip, type OptimizedTrip, type LngLat } from "@/routing/optimize/optimize";
 import { logEvent } from "@/dispatch/events";
 import { VehicleNotFoundError } from "@/fleet/registry/vehicles";
+import { stopEtas } from "./etas";
 
 const MAX_STOPS = 11; // Optimization v1: depot + 11 stops = 12 coordinates
 
@@ -25,10 +26,20 @@ export async function persistRoute(
     },
   });
 
-  let cumulativeMs = 0;
+  // Each stop's service time pushes back the ETAs of the stops after it.
+  const serviceRows = await prisma.delivery.findMany({
+    where: { id: { in: orderedDeliveryIds } },
+    select: { id: true, serviceDuration: true },
+  });
+  const serviceById = new Map(serviceRows.map((d) => [d.id, d.serviceDuration]));
+  const etas = stopEtas(
+    startedAt,
+    trip.legs,
+    orderedDeliveryIds.map((id) => serviceById.get(id) ?? 0),
+  );
+
   for (let i = 0; i < orderedDeliveryIds.length; i++) {
-    cumulativeMs += (trip.legs[i]?.duration ?? 0) * 1000;
-    const eta = new Date(startedAt.getTime() + cumulativeMs);
+    const eta = etas[i];
     await prisma.routeLeg.create({
       data: {
         routeId: route.id,

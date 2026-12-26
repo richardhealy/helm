@@ -13,7 +13,7 @@ simulation engine that stands in for real telematics behind a swap-in
 - **Delivery intake**: address → coordinates via Mapbox Geocoding, with an
   optional time window and service duration (see below).
 - **Optimized routing** — Mapbox Optimization v1: ordered stops, drawn route
-  geometry, per-leg ETAs.
+  geometry, per-stop ETAs that count the service time of the stops before.
 - **Simulation engine** — a persistent worker glides vehicles along their
   routes and flips stops to delivered on arrival.
 - **Dispatch console** — add/assign/reassign/optimize, a status-lamp roster,
@@ -45,8 +45,15 @@ ends are ISO 8601 date-times with a time zone (`Z` or an offset); either can
 be given alone, and when both are given the end must be after the start. A
 bad value answers 400 with the reason, for example `{"error": "timeWindowEnd
 must be after timeWindowStart"}`, and nothing is stored. The answer (201)
-echoes the stored delivery, these fields included. The optimizer does not use
-the window yet, and the console's Add delivery box only sends the address.
+echoes the stored delivery, these fields included.
+
+When a van's route is optimized, each stop's `serviceDuration` is added to the
+ETAs of the stops after it: a stop 10 minutes' drive away that takes 5 minutes
+to hand over puts the next stop, 20 minutes on, at 35 minutes rather than 30.
+The optimizer does not use the window yet (an ETA can fall outside it, and a
+van that would arrive early is not held back), the simulator does not wait at
+stops, so a simulated van reaches later stops before their ETA, and the
+console's Add delivery box only sends the address.
 
 ## Getting started
 

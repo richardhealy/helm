@@ -56,6 +56,38 @@ describe("persistRoute", () => {
     const first = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryIds[1] } });
     expect(first.sequence).toBe(0);
   });
+
+  it("adds each stop's service time to the ETAs of the stops after it", async () => {
+    // deliveryIds[1] is visited first and takes 5 min to hand over; deliveryIds[0] takes 15.
+    await prisma.delivery.update({ where: { id: deliveryIds[1] }, data: { serviceDuration: 300 } });
+    await prisma.delivery.update({ where: { id: deliveryIds[0] }, data: { serviceDuration: 900 } });
+    const trip: OptimizedTrip = {
+      geometry: { type: "LineString", coordinates: [[-0.12, 51.5], [-0.1, 51.52]] },
+      distance: 3500,
+      duration: 900,
+      legs: [
+        { distance: 1000, duration: 200 },
+        { distance: 2000, duration: 400 },
+        { distance: 500, duration: 300 }, // back to the depot
+      ],
+      orderedStopIndices: [1, 0],
+    };
+    const start = new Date("2026-07-03T09:00:00Z");
+
+    try {
+      await persistRoute(vehicleId, [deliveryIds[1], deliveryIds[0]], trip, start);
+      const active = await getActiveRoute(vehicleId);
+      // first stop: drive 200 s; its own 5 min of service does not delay its arrival
+      expect(active!.legs[0].eta.toISOString()).toBe("2026-07-03T09:03:20.000Z");
+      // second stop: 200 s + 300 s at the first stop + 400 s
+      expect(active!.legs[1].eta.toISOString()).toBe("2026-07-03T09:15:00.000Z");
+    } finally {
+      await prisma.delivery.updateMany({
+        where: { id: { in: deliveryIds } },
+        data: { serviceDuration: 0 },
+      });
+    }
+  });
 });
 
 describe("optimizeRouteForVehicle", () => {
