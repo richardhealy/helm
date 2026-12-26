@@ -12,17 +12,13 @@ export type DeliverySummary = {
   status: string;
   vehicleId: string | null;
   sequence: number | null;
+  /** Seconds spent at the stop. */
+  serviceDuration: number;
+  timeWindowStart: Date | null;
+  timeWindowEnd: Date | null;
 };
 
-type DeliveryRow = {
-  id: string;
-  address: string;
-  lat: number;
-  lng: number;
-  status: string;
-  vehicleId: string | null;
-  sequence: number | null;
-};
+type DeliveryRow = DeliverySummary;
 
 function toSummary(d: DeliveryRow): DeliverySummary {
   return {
@@ -33,17 +29,30 @@ function toSummary(d: DeliveryRow): DeliverySummary {
     status: d.status,
     vehicleId: d.vehicleId,
     sequence: d.sequence,
+    serviceDuration: d.serviceDuration,
+    timeWindowStart: d.timeWindowStart,
+    timeWindowEnd: d.timeWindowEnd,
   };
 }
 
 export async function createDelivery(input: {
   address: string;
   bias?: GeocodeBias;
+  serviceDuration?: number;
+  timeWindowStart?: Date | null;
+  timeWindowEnd?: Date | null;
 }): Promise<DeliverySummary> {
   const coords = await geocodeAddress(input.address, input.bias);
   if (!coords) throw new Error("Could not geocode address");
   const d = await prisma.delivery.create({
-    data: { address: input.address, lat: coords.lat, lng: coords.lng },
+    data: {
+      address: input.address,
+      lat: coords.lat,
+      lng: coords.lng,
+      serviceDuration: input.serviceDuration ?? 0,
+      timeWindowStart: input.timeWindowStart ?? null,
+      timeWindowEnd: input.timeWindowEnd ?? null,
+    },
   });
   return toSummary(d);
 }
