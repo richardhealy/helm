@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-26
+
+### Fixed
+
+- Route ETAs now count each stop's service time. When a van's route was
+  optimized, `persistRoute` set every stop's ETA from drive time alone, so
+  the `serviceDuration` taken at intake made no difference: two stops 200 s
+  and 400 s apart, the first taking 5 minutes, got ETAs of 09:03:20 and
+  09:10:00 for a 09:00 start. The second now reads 09:15:00. A stop's own
+  service time does not change its own ETA, and routes whose stops have no
+  service time get the same ETAs as before.
+
+### Added
+
+- `src/routing/routes/etas.ts`: `stopEtas`, the arrival time at each stop
+  from the optimizer's legs and the stops' service times, with unit tests,
+  plus an integration test of `persistRoute` against Postgres.
+
 ## 2026-12-25
 
 ### Added

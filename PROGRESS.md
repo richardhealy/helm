@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 137 tests in 44 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 144 tests in 45 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -39,6 +39,19 @@ Integration tests need Postgres (see the README) and run one file at a time.
   which runs into the first issue.
 
 ## Recently done
+
+- 2026-12-26: route ETAs count service time. `persistRoute`
+  (`src/routing/routes/routes.ts`) used to add up drive time only, so a stop
+  that takes 15 minutes to hand over made no difference to the ETAs of the
+  stops after it. Each leg's ETA now comes from `stopEtas`
+  (`src/routing/routes/etas.ts`): stop i is reached after the drive time of
+  legs 0 to i plus the `serviceDuration` of every stop before it. A stop's own
+  service time does not move its own ETA, the leg back to the depot is
+  ignored, and a route with no service times gets the same ETAs as before.
+  7 new tests (6 unit, 1 against Postgres that fails on the old code). Two
+  limits stay: a van that would arrive before a stop's window opens is not
+  held back, and the simulator does not wait at stops, so a simulated van
+  reaches later stops before their ETA.
 
 - 2026-12-25: delivery intake takes the spec's optional time window and
   service duration. The `Delivery` table always had `serviceDuration`,
@@ -104,9 +117,9 @@ Integration tests need Postgres (see the README) and run one file at a time.
 ## Next
 
 1. Let the console's Add delivery box send a time window and service
-   duration (it sends only the address and ignores a 400), show the window
-   on each waybill ticket, and add each stop's service time to the ETAs of
-   the stops after it in `persistRoute`.
+   duration (it sends only the address and ignores a 400), and show the
+   window on each waybill ticket. After that, the simulator could wait at
+   each stop for its service time so simulated vans keep to their ETAs.
 2. Decide how re-optimizing a moving van should work, then fix the first known
    issue with a test.
 3. Gate the dashboard and the dispatch API routes behind sign-in.
