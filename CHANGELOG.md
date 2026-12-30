@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-30
+
+### Added
+
+- The console's Add delivery box takes an optional delivery window ("Window
+  from" and "to" clock times, read as today in the browser's time zone) and
+  minutes on site, and sends them to `POST /api/deliveries` as
+  `timeWindowStart`, `timeWindowEnd` and `serviceDuration`. Before this it
+  sent only the address, so a stop added from the console never had a window
+  or a service time.
+- Waybill tickets show a stop's window and time on site under the address,
+  for example "09:00 to 12:00 · 15 min on site". The dispatch board returns
+  `serviceDuration`, `timeWindowStart` and `timeWindowEnd` for unassigned
+  stops and for each van's stops.
+- `src/console/dispatch/intake-form.ts`: `buildIntakeBody` and
+  `requestAddDelivery`, with unit tests and an integration test that posts the
+  form's body to the real route and reads the stop back off the board.
+- `formatWindow` and `formatServiceTime` in `src/dispatch/format.ts`.
+
+### Fixed
+
+- The Add delivery box ignored the route's answer, so a stop that was refused
+  (an address Mapbox could not geocode, a bad window) disappeared without a
+  word and the address box was cleared anyway. The reason now shows under the
+  box and the fields keep what was typed until a stop is added.
+
 ## 2026-12-26
 
 ### Fixed

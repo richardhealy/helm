@@ -11,6 +11,8 @@ export function WaybillTicket({
   status,
   sequence,
   eta,
+  timeWindow,
+  service,
   onAction,
   actionLabel,
 }: {
@@ -18,6 +20,10 @@ export function WaybillTicket({
   status: string;
   sequence?: number | null;
   eta?: string;
+  /** The stop's delivery window, e.g. "09:00 to 12:00". */
+  timeWindow?: string | null;
+  /** Time on site, e.g. "15 min on site". */
+  service?: string | null;
   onAction?: () => void;
   actionLabel?: string;
 }) {
@@ -33,7 +39,14 @@ export function WaybillTicket({
           {String(sequence + 1).padStart(2, "0")}
         </span>
       )}
-      <span className="min-w-0 flex-1 truncate text-sm">{address}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm">{address}</span>
+        {(timeWindow || service) && (
+          <span className="truncate font-mono text-[11px] text-[#94a3b8]">
+            {[timeWindow, service].filter(Boolean).join(" · ")}
+          </span>
+        )}
+      </span>
       {eta && <span className="font-mono text-xs text-[#64748b]">{eta}</span>}
       {onAction && actionLabel && (
         <button
