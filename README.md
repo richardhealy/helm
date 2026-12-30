@@ -51,9 +51,15 @@ When a van's route is optimized, each stop's `serviceDuration` is added to the
 ETAs of the stops after it: a stop 10 minutes' drive away that takes 5 minutes
 to hand over puts the next stop, 20 minutes on, at 35 minutes rather than 30.
 The optimizer does not use the window yet (an ETA can fall outside it, and a
-van that would arrive early is not held back), the simulator does not wait at
-stops, so a simulated van reaches later stops before their ETA, and the
-console's Add delivery box only sends the address.
+van that would arrive early is not held back), and the simulator does not wait
+at stops, so a simulated van reaches later stops before their ETA.
+
+In the console, the Add delivery box takes an optional window ("from" and "to"
+clock times, read as today in the browser's time zone) and minutes on site, and
+each waybill ticket shows them under the address, for example "09:00 to 12:00 ·
+15 min on site". If the route refuses a stop (a bad window, or an address
+Mapbox cannot geocode), its reason shows under the box and what was typed is
+kept so it can be corrected.
 
 ## Getting started
 

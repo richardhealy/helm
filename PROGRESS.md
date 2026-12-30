@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-26
+Last updated: 2026-12-30
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 144 tests in 45 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 166 tests in 47 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -33,12 +33,32 @@ Integration tests need Postgres (see the README) and run one file at a time.
 - **The console and API routes are not behind sign-in.** Auth.js, the Google
   provider and `/signin` are set up, but no page or route checks the session.
   The spec says Google auth gates the console.
+- **The dashboard does not load without `NEXT_PUBLIC_MAPBOX_TOKEN`.** Mapbox
+  GL throws "An API access token is required" when `FleetMap` builds the map,
+  and the error takes the dispatch panel down with it. Found on 2026-12-30
+  while checking the console locally; a placeholder token is enough to load
+  the panel (the map tiles then fail).
 - **Route geometry is fixed when a route is optimized.** Taking a stop off a
   moving van no longer corrupts its status (fixed 2026-10-06), but the van
   still drives its old line past that stop until the route is re-optimized,
   which runs into the first issue.
 
 ## Recently done
+
+- 2026-12-30: the console's Add delivery box sends a time window and time on
+  site, and waybill tickets show them. The box has "Window from" and "to"
+  clock times (read as today in the browser's time zone) and minutes on site;
+  `buildIntakeBody` (`src/console/dispatch/intake-form.ts`) turns them into
+  the `timeWindowStart`, `timeWindowEnd` and `serviceDuration` that
+  `POST /api/deliveries` takes, and refuses a window that ends before it
+  starts or minutes that are not a whole number from 0 to 1440. The box used
+  to ignore the route's answer, so a stop Mapbox could not geocode vanished
+  without a word; the reason now shows under the box ("Could not geocode
+  address") and the fields keep what was typed. The dispatch board
+  (`src/dispatch/board.ts`) returns each stop's window and service time, and
+  tickets show them under the address ("09:00 to 12:00 · 15 min on site").
+  22 new tests (19 unit, 3 against Postgres, including one that posts the
+  form's body to the real route and reads the stop back off the board).
 
 - 2026-12-26: route ETAs count service time. `persistRoute`
   (`src/routing/routes/routes.ts`) used to add up drive time only, so a stop
@@ -116,10 +136,8 @@ Integration tests need Postgres (see the README) and run one file at a time.
 
 ## Next
 
-1. Let the console's Add delivery box send a time window and service
-   duration (it sends only the address and ignores a 400), and show the
-   window on each waybill ticket. After that, the simulator could wait at
-   each stop for its service time so simulated vans keep to their ETAs.
+1. Let the simulator wait at each stop for its service time, so simulated vans
+   keep to their ETAs.
 2. Decide how re-optimizing a moving van should work, then fix the first known
    issue with a test.
 3. Gate the dashboard and the dispatch API routes behind sign-in.

@@ -2,13 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DispatchBoard } from "@/dispatch/board";
-import { fleetStatusLine, formatEta, formatEventTime } from "@/dispatch/format";
+import {
+  fleetStatusLine,
+  formatEta,
+  formatEventTime,
+  formatServiceTime,
+  formatWindow,
+} from "@/dispatch/format";
 import { isFinal } from "@/deliveries/orders/lifecycle";
 import { WaybillTicket } from "./WaybillTicket";
 import { OPTIMIZING, requestOptimize, type OptimizeNotice } from "./optimize-answer";
 import { DISPATCHING, requestFleetDispatch } from "./fleet-answer";
+import {
+  ADDING,
+  EMPTY_INTAKE,
+  MAX_SERVICE_MINUTES,
+  buildIntakeBody,
+  requestAddDelivery,
+  type IntakeFields,
+} from "./intake-form";
 
 const LABEL = "text-[10px] uppercase tracking-widest text-[#64748b]";
+
+const FIELD =
+  "min-w-0 rounded border border-[#1e293b] bg-black/20 px-3 py-1.5 text-sm placeholder:text-[#475569] focus:border-[#38bdf8] focus:outline-none";
 
 const NOTICE_COLOUR: Record<OptimizeNotice["tone"], string> = {
   pending: "text-[#94a3b8]",
@@ -18,7 +35,9 @@ const NOTICE_COLOUR: Record<OptimizeNotice["tone"], string> = {
 
 export function DispatchPanel() {
   const [board, setBoard] = useState<DispatchBoard | null>(null);
-  const [address, setAddress] = useState("");
+  const [intake, setIntake] = useState<IntakeFields>(EMPTY_INTAKE);
+  // The latest Add delivery outcome: what was added, or why it was refused.
+  const [addNotice, setAddNotice] = useState<OptimizeNotice | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   // The latest Optimize outcome per van, shown under its row until the next press.
   const [notices, setNotices] = useState<Record<string, OptimizeNotice>>({});
@@ -47,19 +66,23 @@ export function DispatchPanel() {
     return () => es.close();
   }, [refresh]);
 
+  const setField = (field: keyof IntakeFields) => (value: string) =>
+    setIntake((f) => ({ ...f, [field]: value }));
+
   const addDelivery = useCallback(async () => {
-    if (!address.trim()) return;
-    await fetch("/api/deliveries", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        address,
-        bias: { country: "gb", proximity: { lat: 51.5, lng: -0.12 } },
-      }),
-    });
-    setAddress("");
+    if (!intake.address.trim()) return;
+    const built = buildIntakeBody(intake);
+    if (!built.ok) {
+      setAddNotice({ tone: "error", text: built.error });
+      return;
+    }
+    setAddNotice(ADDING);
+    const notice = await requestAddDelivery(built.body);
+    setAddNotice(notice);
+    // Keep what was typed when the stop is refused, so it can be corrected.
+    if (notice.tone === "ok") setIntake(EMPTY_INTAKE);
     refresh();
-  }, [address, refresh]);
+  }, [intake, refresh]);
 
   const optimize = useCallback(
     async (vehicleId: string) => {
@@ -111,19 +134,61 @@ export function DispatchPanel() {
         <div className="flex gap-2">
           <input
             id="addr"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            value={intake.address}
+            onChange={(e) => setField("address")(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addDelivery()}
             placeholder="Address"
-            className="min-w-0 flex-1 rounded border border-[#1e293b] bg-black/20 px-3 py-1.5 text-sm placeholder:text-[#475569] focus:border-[#38bdf8] focus:outline-none"
+            className={`flex-1 ${FIELD}`}
           />
           <button
             onClick={addDelivery}
-            className="rounded bg-[#38bdf8] px-3 py-1.5 text-xs font-medium text-[#0b1220] hover:bg-[#7dd3fc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
+            disabled={addNotice?.tone === "pending"}
+            className="rounded bg-[#38bdf8] px-3 py-1.5 text-xs font-medium text-[#0b1220] hover:bg-[#7dd3fc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8] disabled:opacity-50"
           >
             Add
           </button>
         </div>
+        <div className="flex items-end gap-2">
+          <label className="flex flex-col gap-1">
+            <span className={LABEL}>Window from</span>
+            <input
+              type="time"
+              aria-label="Window from"
+              value={intake.windowStart}
+              onChange={(e) => setField("windowStart")(e.target.value)}
+              className={`w-[96px] ${FIELD}`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className={LABEL}>to</span>
+            <input
+              type="time"
+              aria-label="Window to"
+              value={intake.windowEnd}
+              onChange={(e) => setField("windowEnd")(e.target.value)}
+              className={`w-[96px] ${FIELD}`}
+            />
+          </label>
+          <label className="flex flex-1 flex-col gap-1">
+            <span className={LABEL}>Min on site</span>
+            <input
+              type="number"
+              min={0}
+              max={MAX_SERVICE_MINUTES}
+              step={1}
+              inputMode="numeric"
+              aria-label="Minutes on site"
+              value={intake.serviceMinutes}
+              onChange={(e) => setField("serviceMinutes")(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addDelivery()}
+              placeholder="0"
+              className={`w-full ${FIELD}`}
+            />
+          </label>
+        </div>
+        <p role="status" className={`text-xs ${addNotice ? NOTICE_COLOUR[addNotice.tone] : "hidden"}`}>
+          {addNotice?.text}
+        </p>
       </section>
 
       <section className="flex flex-col gap-2">
@@ -151,6 +216,8 @@ export function DispatchPanel() {
                 key={d.id}
                 address={d.address}
                 status="unassigned"
+                timeWindow={formatWindow(d.timeWindowStart, d.timeWindowEnd)}
+                service={formatServiceTime(d.serviceDuration)}
                 actionLabel={selectedVehicle ? "Assign" : undefined}
                 onAction={
                   selectedVehicle ? () => assign(d.id, selectedVehicle) : undefined
@@ -203,6 +270,8 @@ export function DispatchPanel() {
                     status={s.status}
                     sequence={s.sequence}
                     eta={formatEta(s.eta)}
+                    timeWindow={formatWindow(s.timeWindowStart, s.timeWindowEnd)}
+                    service={formatServiceTime(s.serviceDuration)}
                     actionLabel="Unassign"
                     onAction={isFinal(s.status) ? undefined : () => unassign(s.id)}
                   />
