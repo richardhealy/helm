@@ -1,5 +1,26 @@
 # Changelog
 
+## 2027-01-01
+
+### Fixed
+
+- The dashboard no longer breaks when `NEXT_PUBLIC_MAPBOX_TOKEN` is not set.
+  Mapbox GL threw "An API access token is required" while `FleetMap` built
+  the map, and the error took the whole page down, dispatch panel included
+  ("This page couldn't load"). `FleetMap` now checks the token before building
+  the map and, without one, shows "Map unavailable: NEXT_PUBLIC_MAPBOX_TOKEN
+  is not set. The dispatch panel still works." in the map's place. If
+  mapbox-gl throws while building the map for another reason (no WebGL, for
+  example), its message is shown the same way.
+
+### Added
+
+- `src/console/map/availability.ts` (`missingTokenReason`, `mapErrorReason`)
+  with unit tests, and the first component test in the repo:
+  `src/console/map/FleetMap.test.tsx` mounts `FleetMap` in jsdom with no
+  token, a blank token and a token jsdom cannot use (no WebGL). All three
+  fail on the old component.
+
 ## 2026-12-30
 
 ### Added

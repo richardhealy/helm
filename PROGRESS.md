@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-30
+Last updated: 2027-01-01
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ file is the current record.
 
 ## Tests
 
-`npm test` runs 166 tests in 47 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
+`npm test` runs 173 tests in 49 files. Without `MAPBOX_TOKEN`, 6 live-Mapbox
 tests in 5 files are skipped, which is how CI runs unless the secret is set.
 Integration tests need Postgres (see the README) and run one file at a time.
 
@@ -33,17 +33,24 @@ Integration tests need Postgres (see the README) and run one file at a time.
 - **The console and API routes are not behind sign-in.** Auth.js, the Google
   provider and `/signin` are set up, but no page or route checks the session.
   The spec says Google auth gates the console.
-- **The dashboard does not load without `NEXT_PUBLIC_MAPBOX_TOKEN`.** Mapbox
-  GL throws "An API access token is required" when `FleetMap` builds the map,
-  and the error takes the dispatch panel down with it. Found on 2026-12-30
-  while checking the console locally; a placeholder token is enough to load
-  the panel (the map tiles then fail).
 - **Route geometry is fixed when a route is optimized.** Taking a stop off a
   moving van no longer corrupts its status (fixed 2026-10-06), but the van
   still drives its old line past that stop until the route is re-optimized,
   which runs into the first issue.
 
 ## Recently done
+
+- 2027-01-01: the dashboard loads without `NEXT_PUBLIC_MAPBOX_TOKEN`. Mapbox
+  GL used to throw "An API access token is required" while `FleetMap` built
+  the map, which took the whole page down ("This page couldn't load"), the
+  dispatch panel included. `FleetMap` now checks the token first and shows
+  "Map unavailable: NEXT_PUBLIC_MAPBOX_TOKEN is not set. The dispatch panel
+  still works." in the map's place; any other error mapbox-gl throws while
+  building the map (no WebGL, for example) is shown the same way
+  (`src/console/map/availability.ts`). Checked in a browser against
+  production builds of `main` (page fails) and the fix (panel works). 7 new
+  tests, including the repo's first component test (`FleetMap.test.tsx`, in
+  jsdom), which fails on the old component.
 
 - 2026-12-30: the console's Add delivery box sends a time window and time on
   site, and waybill tickets show them. The box has "Window from" and "to"

@@ -91,7 +91,8 @@ npm run dev                       # http://localhost:3000
 
 1. `docker compose up -d` — start Postgres
 2. `npm run db:migrate` — apply the schema
-3. Fill `NEXT_PUBLIC_MAPBOX_TOKEN` in `.env.local`
+3. Fill `NEXT_PUBLIC_MAPBOX_TOKEN` in `.env.local` (without it the dashboard
+   still loads, but shows "Map unavailable" where the map would be)
 4. `npm run dev` — start the app
 5. `npx tsx scripts/demo-mover.ts` — drive a simulated vehicle
 6. Open http://localhost:3000/dashboard — watch it move in real time

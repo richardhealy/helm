@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
@@ -10,9 +10,14 @@ import {
 } from "./markers";
 import { routesToGeoJson, routeBounds, type RouteView } from "./routes";
 import { stopsToGeoJson, type StopView } from "./stops";
+import { mapErrorReason, missingTokenReason } from "./availability";
 import type { VehicleSummary } from "@/fleet/registry/vehicles";
 
 const SOURCE_ID = "vehicles";
+
+// Next inlines NEXT_PUBLIC_ variables at build time; a function keeps the read
+// in one place and lets tests stub it.
+const readToken = () => process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
 function initialPositions(vehicles: VehicleSummary[]): VehiclePosition[] {
   return vehicles
@@ -35,6 +40,11 @@ export function FleetMap({
   stops: StopView[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Checked at render so a missing token shows a notice on the first paint,
+  // before mapbox-gl gets the chance to throw and take the page down.
+  const [unavailable, setUnavailable] = useState<string | null>(() =>
+    missingTokenReason(readToken()),
+  );
   const positions = useRef<Map<string, VehiclePosition>>(
     new Map(initialPositions(vehicles).map((p) => [p.vehicleId, p])),
   );
@@ -46,16 +56,27 @@ export function FleetMap({
   );
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
+    const token = readToken();
+    if (!containerRef.current || missingTokenReason(token)) return;
+    mapboxgl.accessToken = token ?? "";
 
     const first = [...positions.current.values()][0];
-    const map = new mapboxgl.Map({
-      container: containerRef.current,
-      style: "mapbox://styles/mapbox/dark-v11",
-      center: first ? [first.lng, first.lat] : [-0.12, 51.5],
-      zoom: 11,
-    });
+    let map: mapboxgl.Map;
+    try {
+      map = new mapboxgl.Map({
+        container: containerRef.current,
+        style: "mapbox://styles/mapbox/dark-v11",
+        center: first ? [first.lng, first.lat] : [-0.12, 51.5],
+        zoom: 11,
+      });
+    } catch (error) {
+      // No WebGL, or a token mapbox-gl refuses outright: say so in place of
+      // the map, and open no stream, since there is nothing to draw on. The
+      // failure is only known once mapbox-gl has tried, here in the effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUnavailable(mapErrorReason(error));
+      return;
+    }
 
     const render = () => {
       const src = map.getSource(SOURCE_ID) as mapboxgl.GeoJSONSource | undefined;
@@ -204,6 +225,17 @@ export function FleetMap({
       map.remove();
     };
   }, []);
+
+  if (unavailable) {
+    // Left padding clears the dispatch panel, which sits over the map.
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-[#0b1220] pl-[380px]">
+        <p role="status" className="max-w-md px-6 text-center text-sm text-[#94a3b8]">
+          {unavailable}
+        </p>
+      </div>
+    );
+  }
 
   return <div ref={containerRef} className="h-screen w-full" />;
 }
